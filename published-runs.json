@@ -1,5 +1,30 @@
 {
   "about": "Every published run, one entry per package. Results are never committed here; tools/fetch_results.py downloads and checks them.",
   "base_url": "https://github.com/iopsystems/histobench/releases/download/",
-  "runs": []
+  "runs": [
+    {
+      "name": "rust-2026-10-31-x86_64-linux-13th-gen-intel-core-i5-13500h-rustc-1.97.1-histogram-v1.6.4",
+      "release": "run-2026-10-31",
+      "date": "2026-10-31",
+      "platform": {
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13500H",
+        "architecture": "x86_64"
+      },
+      "os": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+      "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+      "libraries": {
+        "histogram": "v1.6.4 (9bcb40c2750d9e23d4732fd1d2ca077d71f1cee5)",
+        "hdr_release": "7.6.0",
+        "saluki_ddsketch": "cdb44bbf6fd7720fc7d0c41adb1aeab41127b3b3",
+        "hdr_pr": "386b65506ce1889c36007cd46b7fe535249e9d1c",
+        "openhistogram": "fabd83fdec7fec2c594c870475f634ede8bb6671",
+        "opentelemetry": "0.33.1",
+        "opentelemetry_sdk": "0.33.1"
+      },
+      "harness_commit": "228b9218ca2ae3946794dc00df97a0be75a0f736",
+      "file": "histobench-rust-2026-10-31-x86_64-linux-13th-gen-intel-core-i5-13500h-rustc-1.97.1-histogram-v1.6.4.tar.gz",
+      "bytes": 2264642,
+      "sha256": "2aba4fd6a78bde6d8d3d3426ec8dc707ff825eb73d08fadd42e51d12253fd150"
+    }
+  ]
 }
