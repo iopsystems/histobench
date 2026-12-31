@@ -21,10 +21,10 @@
         "opentelemetry": "0.33.1",
         "opentelemetry_sdk": "0.33.1"
       },
-      "harness_commit": "228b9218ca2ae3946794dc00df97a0be75a0f736",
+      "harness_commit": "7041e389b316bb60098d6408109f4e54eb265617",
       "file": "histobench-rust-2026-10-31-x86_64-linux-13th-gen-intel-core-i5-13500h-rustc-1.97.1-histogram-v1.6.4.tar.gz",
-      "bytes": 2264642,
-      "sha256": "2aba4fd6a78bde6d8d3d3426ec8dc707ff825eb73d08fadd42e51d12253fd150"
+      "bytes": 2264641,
+      "sha256": "1df1c7d2ec679143941a7bf778d2e3dc072f9c144f1085eb0b9f83acbd5552b6"
     }
   ]
 }
