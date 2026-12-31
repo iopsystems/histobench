@@ -23,7 +23,9 @@ import sys
 import bootstrap
 
 sys.path.insert(0, str(Path(__file__).resolve().parent/'report'))
-from common import made_with
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools'))
+from origin import made_with
+import publish_results
 
 ROOT = Path(__file__).resolve().parent
 SUITES = ['', 'retention', 'analytics', 'merge', 'owned-merge', 'reporting-apis']
@@ -132,6 +134,15 @@ def check_study(root):
     for name, key in [('operations.csv', 'implementation'), ('memory.csv', 'implementation'), ('query-memory.csv', 'implementation'), ('architecture.csv', 'strategy')]:
         expect(not any(r[key].startswith(REJECTED) for r in rows(root/name)), f'{name} times a rejected candidate')
 
+def check_description(root):
+    """PACKAGE.json, and so the index, must say what every suite recorded."""
+    files = {str(p.relative_to(root)): p.read_bytes() for pattern in publish_results.EVIDENCE for p in root.glob(pattern)}
+    about = json.loads((root/'PACKAGE.json').read_text())
+    try: recorded = publish_results.describe(files, None)
+    except ValueError as error: expect(False, str(error))
+    wrong = [k for k in recorded if k != 'name' and about[k] != recorded[k]]
+    expect(not wrong, f'PACKAGE.json does not say what the suites recorded about: {wrong}')
+
 def check_pins(root):
     expect((ROOT/'vendor/iop-current').is_dir(), 'run bootstrap.py first; upstream source is checked too')
     measured = json.loads((root/'metadata.json').read_text())['dependencies']
@@ -154,8 +165,9 @@ def main():
         print(f'{checked} checksums recorded by the runners match; {left_out} cover files that are left out')
         if left_upstream: print(f'{left_upstream} more cover upstream source, which --harness checks')
         if args.harness:
+            check_description(root)
             check_study(root)
-            print('Pins, upstream source, matrix sizes, accuracy audits and candidate exclusions are what this harness expects')
+            print('Platform, pins, upstream source, matrix sizes, accuracy audits and candidate exclusions are what this harness expects')
         if args.provenance:
             differing, same = changed_since(root)
             listed = {line.split('`')[1] for line in (root/'PROVENANCE.md').read_text().splitlines() if line.startswith('| `')}

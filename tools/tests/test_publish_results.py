@@ -74,7 +74,7 @@ class Publish(unittest.TestCase):
         self.assertIn('already exists', self.publish('one').stderr)
 
     def test_names_differ_by_date_platform_compiler_library_and_label(self):
-        def name(label=None, **changes): return publish_results.describe({'metadata.json': run_metadata(**changes)}, label)['name']
+        def name(label=None, **changes): return publish_results.describe({'metadata.json': json.dumps(run_metadata(**changes)).encode()}, label)['name']
         names = [name(), name('second run'), name(started_utc='2027-02-28T00:00:00+00:00'), name(compiler='rustc 1.98.0 (x)'),
                  name(histogram_source_status='release v1.3.0 (tag v1.3.0)'), name(cpu='Architecture: x86_64\nModel name: Other X2'),
                  name(cpu='Architecture: aarch64\nModel name: Big-1\nModel name: Little-1'), name(cpu='Architecture: aarch64\nVendor ID: ARM\nModel name: -')]
@@ -82,9 +82,44 @@ class Publish(unittest.TestCase):
         for each in names: self.assertTrue(packages.NAME.fullmatch(each), each)
 
     def test_suites_from_different_platforms_are_refused(self):
-        for changes in [{'compiler': 'rustc 1.98.0 (x)'}, {'cpu': 'Architecture: x86_64\nModel name: Other'}]:
-            with self.assertRaisesRegex(ValueError, 'covers one platform'):
-                publish_results.describe({'metadata.json': run_metadata(), 'merge/metadata.json': run_metadata(**changes)}, None)
+        main = run_metadata(); cpu, rustc = main['cpu'], main['compiler']
+        def describe(meta, **beside):
+            files = {'metadata.json': main, 'other/metadata.json': meta}
+            return publish_results.describe({n: json.dumps(m).encode() for n, m in files.items()} | {f'other/{n}.txt': t.encode() for n, t in beside.items()}, None)
+        aarch64 = cpu.replace('x86_64', 'aarch64')
+        for changes in [{'compiler': 'rustc 1.98.0 (x)'}, {'cpu': 'Architecture: x86_64\nModel name: Other'}, {'cpu': aarch64}, {'platform': 'Linux-8'}]:
+            with self.assertRaisesRegex(ValueError, 'covers one platform'): describe(run_metadata(**changes))
+        # reporting-apis keeps both facts beside its metadata, where cpu is the affinity.
+        beside = {'status': 'complete', 'cpu': 0}
+        self.assertEqual(describe(beside, cpu=cpu, rustc=rustc)['name'], NAME)
+        for bad in [dict(cpu=cpu.replace('X1', 'X2'), rustc=rustc), dict(cpu=aarch64, rustc=rustc), dict(cpu=cpu, rustc='rustc 1.98.0 (x)')]:
+            with self.assertRaisesRegex(ValueError, 'covers one platform'): describe(beside, **bad)
+        for missing in [{}, dict(cpu=cpu), dict(rustc=rustc), dict(cpu='', rustc=rustc)]:
+            with self.assertRaisesRegex(ValueError, 'its platform is unknown'): describe(beside, **missing)
+
+    def test_nothing_is_written_outside_the_package(self):
+        outside = self.root/'outside'; outside.mkdir(); (outside/'program.csv').write_bytes(b'untouched')
+        (self.run_dir/'merge/program.csv').write_bytes(b'a\n1\n')
+        before = sorted(p for p in self.root.rglob('*'))
+        for extra in [['--rename', f'merge={bad}'] for bad in [outside, '../outside', '..', 'x/../../outside', '', '.', 'a\\b']]+\
+                     [['--include', f'{bad}={outside}/program.csv'] for bad in [outside/'new', '../new', 'a//b', '']]:
+            with mock.patch.object(sys, 'argv', ['x', str(self.run_dir), '--out', str(self.root/'one'), '--allow-uncommitted', *extra]), \
+                 mock.patch.object(publish_results, 'add_report', side_effect=AssertionError('staged an unsafe name')):
+                with self.assertRaisesRegex(SystemExit, 'Not a safe file name', msg=extra): publish_results.main()
+        self.assertEqual((outside/'program.csv').read_bytes(), b'untouched'); self.assertEqual(sorted(self.root.rglob('*')), before)
+
+    def test_recorded_text_cannot_steer_the_output_path(self):
+        for bad in [{'started_utc': '../../x/yz'}, {'compiler': 'rustc 1/../../x (y)'}, {'cpu': 'Architecture: ../../x\nModel name: Y'},
+                    {'histogram_source_status': '', 'dependencies': {'histogram': '../../../x'}}]:
+            self.write('metadata.json', json.dumps(run_metadata(**bad)).encode())
+            result = self.publish('one')
+            self.assertIn('cannot be in a file name', result.stderr, bad); self.assertFalse((self.root/'one').exists())
+
+    def test_name_clashes_are_refused(self):
+        (self.run_dir/'other').mkdir(); (self.run_dir/'other/x.csv').write_bytes(b'1'); (self.run_dir/'merge/x.csv').write_bytes(b'2')
+        self.assertIn('would both be', self.publish('one', '--rename', 'other=merge').stderr)
+        for name in ['timing.csv', 'PACKAGE.json', 'SHA256SUMS']:
+            self.assertIn('two files with these names', self.publish('one', '--include', f'{name}={self.run_dir}/timing.csv').stderr)
 
     def test_a_package_too_large_for_a_release_is_refused(self):
         with mock.patch.object(packages, 'LARGEST', 100), mock.patch.object(sys, 'argv', ['x', str(self.run_dir), '--out', str(self.root/'big'), '--no-report', '--allow-uncommitted']):

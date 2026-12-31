@@ -1,6 +1,7 @@
 """Metadata and tables must state the build that ran, without local paths."""
 import importlib.util
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 
@@ -38,6 +39,14 @@ class RunMetadata(unittest.TestCase):
         label = runner('reporting-apis').target_label
         self.assertEqual(label(ROOT/'target/reporting-apis'), 'target/reporting-apis')
         self.assertEqual(label(Path('/scratch/volume/target')), '<external>')
+
+class WithoutPackages(unittest.TestCase):
+    def test_documented_python3_commands_need_only_the_standard_library(self):
+        # -S leaves out installed packages, as on a system where NumPy is only in .venv.
+        self.assertNotEqual(subprocess.run([sys.executable, '-S', '-c', 'import numpy'], capture_output=True).returncode, 0)
+        for script in ['verify.py', '../../tools/fetch_results.py', '../../tools/check_privacy.py', '../../tools/check_no_results.py']:
+            result = subprocess.run([sys.executable, '-S', ROOT/script, *([] if 'privacy' in script else ['--help'])], capture_output=True, text=True)
+            self.assertNotIn('Error', result.stderr); self.assertEqual(result.returncode, 0, script)
 
 if __name__ == '__main__':
     unittest.main()

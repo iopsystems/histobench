@@ -15,7 +15,8 @@ tables, metadata, measured source, logs, and assembly and figures if the run has
 
 The name is made from what the run recorded: harness, date, platform, compiler and library
 version. LABEL is added when that isn't enough, such as for a second run on the same day.
-A package covers one platform, so all suites must agree on the CPU and compiler.
+A package covers one platform, so all suites must have recorded the same CPU, architecture
+and compiler, and the same OS where they record it.
 
 DIR is packages/ by default, which git ignores. Nothing is written to a tracked path and
 nothing is uploaded. The entry to add to published-runs.json is printed.
@@ -31,6 +32,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -81,6 +83,7 @@ def collect(run, renames):
         name = source
         for old, new in renames.items():
             if name.startswith(old+'/'): name = new+name[len(old):]
+        packages.check_member(name)
         reason = next((r for r, patterns in WITHHELD.items() if matches(name, patterns)), None)
         if reason:
             entry = withheld.setdefault(reason, {'files': 0, 'bytes': 0})
@@ -88,6 +91,7 @@ def collect(run, renames):
         elif path.is_symlink():
             raise ValueError(f'{source} is a link; its target may be outside the run. Replace it with a file, or remove it')
         else:
+            if name in files: raise ValueError(f'{source} and {files[name][0]} would both be {name} in the package')
             files[name] = (source, path.read_bytes())
     return files, withheld
 
@@ -118,7 +122,7 @@ def scrub(files):
 def write_package(path, prefix, files):
     """The same input always gives the same bytes: fixed order, times and ownership."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open('wb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0, compresslevel=9) as zipped, \
+    with path.open('xb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0, compresslevel=9) as zipped, \
             tarfile.open(fileobj=zipped, mode='w', format=tarfile.GNU_FORMAT) as archive:
         for name in sorted(files):
             info = tarfile.TarInfo(f'{prefix}/{name}')
@@ -141,17 +145,31 @@ def cpu_model(lscpu):
     vendor = re.search(r'^Vendor ID:(.*)$', lscpu, re.M)
     return f"unnamed {vendor.group(1).strip()} CPU" if vendor else 'unnamed CPU'
 
-def describe(suites, label):
-    """What the index says about a run, from what each suite recorded; suites maps metadata files to their content."""
-    main = suites['metadata.json']
-    def compiler(text): return text.splitlines()[0]
-    platforms = {}
-    for name, meta in suites.items():
-        lscpu = meta.get('host', {}).get('lscpu') or meta.get('cpu')
-        if 'compiler' in meta: platforms.setdefault((cpu_model(lscpu), compiler(meta['compiler'])), []).append(name)
-    if len(platforms) != 1: raise ValueError(f'One package covers one platform, but the suites recorded {platforms}')
-    (cpu, rustc), = platforms
-    architecture = re.search(r'^Architecture:\s*(\S+)', main['cpu'], re.M).group(1)
+def platform_of(files, metadata):
+    """(CPU, architecture, compiler) that one suite recorded, in its metadata or in files beside it."""
+    meta, folder = json.loads(files[metadata]), metadata[:-len('metadata.json')]
+    def text(name): return files.get(folder+name, b'').decode()
+    lscpu = meta.get('host', {}).get('lscpu') or meta.get('cpu')
+    if not isinstance(lscpu, str) or 'Architecture:' not in lscpu: lscpu = text('cpu.txt')  # reporting-apis: cpu is its affinity
+    compiler = (meta.get('compiler') or text('rustc.txt')).strip()
+    architecture = re.search(r'^Architecture:\s*(\S+)', lscpu, re.M)
+    if not architecture or not re.match(r'rustc \d', compiler):
+        raise ValueError(f'{metadata}: no record of the CPU or compiler, so its platform is unknown')
+    return cpu_model(lscpu), architecture.group(1), compiler.splitlines()[0]
+
+EVIDENCE = ['metadata.json', '*/metadata.json', '*/cpu.txt', '*/rustc.txt']  # what describe() reads
+
+def describe(files, label):
+    """What the index says about a run, from what every suite recorded; files maps names to bytes."""
+    platforms, systems = {}, {}
+    for name in sorted(n for n in files if n.count('/') < 2 and n.endswith('metadata.json')):
+        platforms.setdefault(platform_of(files, name), []).append(name)
+        system = json.loads(files[name]).get('platform')
+        if system: systems.setdefault(system, []).append(name)
+    for found in (platforms, systems):
+        if len(found) != 1: raise ValueError(f'One package covers one platform, but the suites recorded {found}')
+    (cpu, architecture, rustc), = platforms
+    main = json.loads(files['metadata.json'])
     libraries = dict(main['dependencies'])
     version = re.search(r'v\d[\w.+-]*', main.get('histogram_source_status', ''))
     if version: libraries['histogram'] = f"{version.group()} ({libraries['histogram']})"
@@ -159,7 +177,10 @@ def describe(suites, label):
     date, system = main['started_utc'][:10], main['platform']
     short_cpu = slug(re.sub(r'\((?:R|TM)\)|\bCPU\b|@.*', ' ', cpu))
     parts = ['rust', date, architecture, slug(system.split('-')[0]), short_cpu, 'rustc-'+rustc.split()[1], 'histogram-'+histogram, slug(label or '')]
-    return {'name': '-'.join(p for p in parts if p), 'release': packages.release_of(date), 'date': date,
+    name = '-'.join(p for p in parts if p)
+    if not packages.DATE.fullmatch(date) or not packages.NAME.fullmatch(name):
+        raise ValueError(f'The run recorded a date, version or architecture that cannot be in a file name: {name!r}')
+    return {'name': name, 'release': packages.release_of(date), 'date': date,
             'platform': {'cpu': cpu, 'architecture': architecture}, 'os': system, 'compiler': rustc, 'libraries': libraries}
 
 def add_report(published, name):
@@ -177,17 +198,18 @@ def add_report(published, name):
     return {'TABLES.md': built['TABLES.md']}
 
 def package(args):
-    packages.refuse_repository_path(args.out/'any')
+    includes = dict(i.split('=', 1) for i in args.include)
+    for name in includes: packages.check_member(name)
     files, withheld = collect(args.run, dict(r.split('=', 1) for r in args.rename))  # refuses links, so nothing in the run is read before this
     metadata = json.loads(files['metadata.json'][1]) if 'metadata.json' in files else {}
     if metadata.get('status') != 'complete': raise ValueError('Incomplete run')
-    about = describe({n: json.loads(d) for n, (_, d) in files.items() if n.count('/') < 2 and n.endswith('metadata.json')}, args.label)
+    about = describe({n: d for n, (_, d) in files.items()}, args.label)
     out = args.out/f"histobench-{about['name']}.tar.gz"
-    if out.exists(): raise ValueError(f'{out} already exists')
+    packages.refuse_repository_path(out)
+    if os.path.lexists(out): raise ValueError(f'{out} already exists')
     published, changes = scrub(files)
     changed = {c['file'] for c in changes}
     generated = {} if args.no_report else add_report(published, about['name'])
-    generated |= {n: Path(f).read_bytes() for n, f in (i.split('=', 1) for i in args.include)}
     generated['SCRUB.json'] = (json.dumps({
         'placeholder': '<HOME> stands for the home directory of the account that ran the study.',
         'changed': changes,
@@ -197,9 +219,9 @@ def package(args):
     commit, changed_harness = harness(args.allow_uncommitted)
     about['harness_commit'] = commit
     generated['PACKAGE.json'] = (json.dumps({**about, 'harness_repository': 'https://github.com/iopsystems/histobench', 'harness_has_uncommitted_changes': changed_harness}, indent=2)+'\n').encode()
-    clash = sorted(set(generated) & set(published))
-    if clash: raise ValueError(f'The run already has these files: {clash}')
-    bundle = published | generated
+    clash = sorted((set(generated) | {'SHA256SUMS'}) & (set(published) | set(includes)) | set(published) & set(includes))
+    if clash: raise ValueError(f'The package would have two files with these names: {clash}')
+    bundle = published | generated | {n: Path(f).read_bytes() for n, f in includes.items()}
     bundle['SHA256SUMS'] = ''.join(f'{digest(d)}  {n}\n' for n, d in sorted(bundle.items())).encode()
     write_package(out, about['name'], bundle)
     size = out.stat().st_size

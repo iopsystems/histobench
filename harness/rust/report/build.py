@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tables
-from common import made_with
+from origin import made_with
 from suites import SUITES
 
 def main():

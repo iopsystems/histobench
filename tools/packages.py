@@ -34,6 +34,11 @@ def read_index(path=INDEX):
         if len(set(values)) != len(values): raise ValueError(f'{path.name} gives two runs the same {field}')
     return index
 
+def check_member(name):
+    """A file name inside a package: relative, and unable to leave the directory it is written to."""
+    if not name.isprintable() or '\\' in name or any(part in ('', '.', '..') for part in name.split('/')):
+        raise ValueError(f'Not a safe file name inside a package: {name!r}')
+
 def refuse_repository_path(path, root=ROOT):
     """Results may be written outside the repository, or where git ignores them."""
     path = Path(path).resolve()
