@@ -1,0 +1,5 @@
+{
+  "about": "Every published run, one entry per package. Results are never committed here; tools/fetch_results.py downloads and checks them.",
+  "base_url": "https://github.com/iopsystems/histobench/releases/download/",
+  "runs": []
+}

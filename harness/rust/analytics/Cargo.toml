@@ -1,0 +1,18 @@
+[package]
+name = "histogram-analytics-study"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+histogram = { path = "../vendor/iop-current" }
+serde_json = "1"
+
+[features]
+meter = []
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

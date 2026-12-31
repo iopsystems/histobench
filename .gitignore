@@ -3,3 +3,13 @@
 .venv/
 node_modules/
 __pycache__/
+
+# Fetched upstream source and chart libraries (harness/rust/bootstrap.py)
+/harness/rust/vendor/
+
+# Results are never committed: local runs, fetched packages, and packages to upload
+results/
+/packages/
+
+# Words the privacy check must also refuse on this machine
+/.privacy-terms

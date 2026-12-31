@@ -1,0 +1,18 @@
+{
+  "commit": "9bcb40c2750d9e23d4732fd1d2ca077d71f1cee5",
+  "sha256": {
+    "Cargo.toml": "45ff92e9ea2fb3bed9644614b9693ed21f68fc7020b5fc2fe0b43a81b5d02e6b",
+    "src/atomic.rs": "19ee739685b1226c1257b8bb98b8355be7dbb9648036d29a28f9fb1e7f033788",
+    "src/bucket.rs": "ddc788b6dd4a96a22adeace5c3926ed151d931ef694b0e7952e454b7a6c044b8",
+    "src/config.rs": "e617af7c761e012571bcee7a8a1bfa857385db7a94937080fdde9032a26eaff1",
+    "src/conversions.rs": "58ebd857860f6a1b6e6cc79935608fa7d91ffb5d910226ca1196078118cc7e32",
+    "src/count.rs": "f6a812784679e62825b5e16bc8e5119558c57cc247fab103dcbaa6e7887b8723",
+    "src/cumulative.rs": "c277641e9a5338e874de31265717d262c8d00f3c417cdb34b78fb103ec9fe7e0",
+    "src/errors.rs": "d1ebc04c1653081bec941c5998c557b4ecc4d0dde4b1705a39016f6ff80a074f",
+    "src/lib.rs": "bcc44f6d30a79be5ce866a34bac5ca060dbc8741074903ac3893cd793f9f1b12",
+    "src/quantile.rs": "edf2826ced420a1e09d1e04f16b6f4273fc02b001641fff344554f4b15da9018",
+    "src/sparse.rs": "fe7f850c9a92aef460a3cd1009109f7ae4f632b19b18efc78aaa96b9aad7d39b",
+    "src/standard.rs": "72f98fa70468dfac9f724ac9e9c3961e60e595220413c87e2feaa852f8236fdd",
+    "src/standard_sum_tests.rs": "4bfeb19b126665b6bb8b7704fa527cdf71ab9ebb471fbdc461982205028297f8"
+  }
+}
