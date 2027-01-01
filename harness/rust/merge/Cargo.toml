@@ -1,0 +1,15 @@
+[package]
+name = "histogram-merge-study"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+iop = { package = "histogram", path = "../vendor/iop-current" }
+fixtures = { package = "histogram-study", path = ".." }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

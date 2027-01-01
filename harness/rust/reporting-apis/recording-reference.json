@@ -1,0 +1,29 @@
+{
+  "commit": "9bcb40c2750d9e23d4732fd1d2ca077d71f1cee5",
+  "verified_base": "78b80472651839f88224e926d390a11f833f1c36",
+  "note": "Re-baselined at histogram v1.6.4. PR 54 intentionally changed the recorder add() regions (shorter bucket arithmetic; slice bounds check as the range check); every other region is unchanged from the previous reference, whose hashes are kept below.",
+  "changed_since_previous": [
+    "src/standard.rs:pub fn add(",
+    "src/atomic.rs:pub fn add("
+  ],
+  "previous": {
+    "commit": "78b80472651839f88224e926d390a11f833f1c36",
+    "verified_base": "7b5343f6b1d41d0d7674a56466a1ebe96e0e5e5d",
+    "regions_sha256": {
+      "src/standard.rs:pub struct $name": "4262169f0c8742619331718807e791ddb462180104fe107d501c21c5e9b9a88a",
+      "src/standard.rs:pub fn increment(": "b08913b5672d022f1e57c86393dd77ef333d8e604b8788f01b6de08923ddb6fa",
+      "src/standard.rs:pub fn add(": "15bd1d1194cac8756c5a37bc9b378340b722013fb27150e198f067e21520207e",
+      "src/atomic.rs:pub struct $name": "e31306a08c25375ea6e65282f41aa412b84930c437386ba5a9bb716eb65eb36e",
+      "src/atomic.rs:pub fn increment(": "f1a63fa1686260c0ece6a5935c11a2d46100e9b983b8484264358eac317ba999",
+      "src/atomic.rs:pub fn add(": "a2294e688d27ba2c33b19c87e6e482f52cff0ed600c2182f63883c58299472c2"
+    }
+  },
+  "regions_sha256": {
+    "src/standard.rs:pub struct $name": "4262169f0c8742619331718807e791ddb462180104fe107d501c21c5e9b9a88a",
+    "src/standard.rs:pub fn increment(": "b08913b5672d022f1e57c86393dd77ef333d8e604b8788f01b6de08923ddb6fa",
+    "src/standard.rs:pub fn add(": "06fa714b22f1461abb58e7408efc9db055644212f2729a6cbf6199787d439cc6",
+    "src/atomic.rs:pub struct $name": "e31306a08c25375ea6e65282f41aa412b84930c437386ba5a9bb716eb65eb36e",
+    "src/atomic.rs:pub fn increment(": "f1a63fa1686260c0ece6a5935c11a2d46100e9b983b8484264358eac317ba999",
+    "src/atomic.rs:pub fn add(": "bbccdd6b84f4d90fd0f4ee199b89325386199264353e5301f862b51c88379c68"
+  }
+}
